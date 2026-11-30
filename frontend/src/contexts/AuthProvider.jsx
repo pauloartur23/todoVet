@@ -1,37 +1,49 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AuthContext } from './AuthContext.js';
-import { entrar } from '../services/authService.js';
-import { PERFIS } from '../config/perfis.js';
+import { entrar, usuarioDoToken } from '../services/authService.js';
+import { lerToken, apagarToken, EVENTO_SESSAO_EXPIRADA } from '../services/api.js';
 
-const CHAVE = 'todovet:usuario';
+function lerSessao() {
+    const token = lerToken();
 
-function lerUsuarioSalvo() {
-    try {
-        const texto = localStorage.getItem(CHAVE);
-        const usuario = texto ? JSON.parse(texto) : null;
-        const perfilValido = usuario && Object.values(PERFIS).includes(usuario.perfil);
-        return perfilValido ? usuario : null;
-    } catch {
+    if (!token) {
         return null;
     }
+
+    try {
+        const usuario = usuarioDoToken(token);
+
+        if (usuario && usuario.expiraEm > Date.now()) {
+            return usuario;
+        }
+    } catch {
+        // token mal formado
+    }
+
+    apagarToken();
+    return null;
 }
 
 function AuthProvider({ children }) {
-    const [usuario, setUsuario] = useState(lerUsuarioSalvo);
+    const [usuario, setUsuario] = useState(lerSessao);
 
-    async function login(email, senha) {
-        const encontrado = await entrar(email, senha);
-
-        if (encontrado) {
-            localStorage.setItem(CHAVE, JSON.stringify(encontrado));
-            setUsuario(encontrado);
+    useEffect(() => {
+        function aoExpirar() {
+            setUsuario(null);
         }
 
-        return encontrado;
+        window.addEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar);
+        return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar);
+    }, []);
+
+    async function login(email, senha) {
+        const logado = await entrar(email, senha);
+        setUsuario(logado);
+        return logado;
     }
 
     function sair() {
-        localStorage.removeItem(CHAVE);
+        apagarToken();
         setUsuario(null);
     }
 

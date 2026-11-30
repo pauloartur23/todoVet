@@ -4,16 +4,6 @@ import { useAuth } from '../contexts/AuthContext.js';
 import { ROTULOS_PERFIL } from '../config/perfis.js';
 import './TopBar.css';
 
-function iniciais(nome) {
-    return nome
-        .split(' ')
-        .filter((parte) => !parte.endsWith('.'))
-        .slice(0, 2)
-        .map((parte) => parte[0])
-        .join('')
-        .toUpperCase();
-}
-
 function TopBar() {
     const { usuario, sair } = useAuth();
     const navigate = useNavigate();
@@ -27,9 +17,9 @@ function TopBar() {
         <header className="topbar">
             {usuario && (
                 <div className="topbar-usuario">
-                    <span className="topbar-avatar">{iniciais(usuario.nome)}</span>
+                    <span className="topbar-avatar">{usuario.email.slice(0, 2).toUpperCase()}</span>
                     <div className="topbar-dados">
-                        <span className="topbar-nome">{usuario.nome}</span>
+                        <span className="topbar-nome">{usuario.email}</span>
                         <span className="topbar-perfil">{ROTULOS_PERFIL[usuario.perfil]}</span>
                     </div>
                 </div>
