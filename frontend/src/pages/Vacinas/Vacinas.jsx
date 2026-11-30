@@ -9,7 +9,7 @@ const formVazio = {
     vacina: '',
     aplicacao: '',
     proximaDose: '',
-    veterinario: '',
+    veterinarioId: '',
 };
 
 const rotulos = { vencida: 'Vencida', avencer: 'A vencer', emdia: 'Em dia' };
@@ -32,18 +32,31 @@ function dataBR(iso) {
 
 function Vacinas() {
     const [vacinas, setVacinas] = useState([]);
-    const [veterinarios, setVeterinarios] = useState([]);
+    const [funcionarios, setFuncionarios] = useState([]);
     const [form, setForm] = useState(formVazio);
     const [filtro, setFiltro] = useState('todos');
     const [busca, setBusca] = useState('');
     const [mostrarForm, setMostrarForm] = useState(false);
 
     useEffect(() => {
-        listarVacinas().then((lista) => setVacinas(lista));
-        listarFuncionarios().then((lista) => {
-            setVeterinarios(lista.filter((f) => f.cargo === 'VETERINARIO'));
-        });
+        Promise.all([listarVacinas(), listarFuncionarios().catch(() => [])]).then(
+            ([listaVacinas, listaFuncionarios]) => {
+                setVacinas(listaVacinas);
+                setFuncionarios(listaFuncionarios);
+            }
+        );
     }, []);
+
+    const veterinarios = funcionarios.filter((f) => f.cargo === 'VETERINARIO');
+
+    function nomeDoVeterinario(id) {
+        if (funcionarios.length === 0) {
+            return '—';
+        }
+
+        const encontrado = funcionarios.find((f) => f.id === id);
+        return encontrado ? encontrado.nome : 'Não encontrado';
+    }
 
     function handleChange(e) {
         setForm({ ...form, [e.target.name]: e.target.value });
@@ -66,7 +79,12 @@ function Vacinas() {
     const termo = busca.toLowerCase();
     const visiveis = vacinas
         .filter((v) => filtro === 'todos' || situacao(v) === filtro)
-        .filter((v) => v.pet.toLowerCase().includes(termo) || v.vacina.toLowerCase().includes(termo));
+        .filter(
+            (v) =>
+                v.pet.toLowerCase().includes(termo) ||
+                v.vacina.toLowerCase().includes(termo) ||
+                nomeDoVeterinario(v.veterinarioId).toLowerCase().includes(termo)
+        );
 
     return (
         <>
@@ -104,21 +122,26 @@ function Vacinas() {
                     </div>
 
                     <div className="tela-campo">
-                        <label htmlFor="veterinario">Veterinário</label>
+                        <label htmlFor="veterinarioId">Veterinário</label>
                         <select
-                            id="veterinario"
-                            name="veterinario"
-                            value={form.veterinario}
+                            id="veterinarioId"
+                            name="veterinarioId"
+                            value={form.veterinarioId}
                             onChange={handleChange}
                             required
                         >
-                            <option value="">Selecione um veterinário</option>
+                            <option value="">Selecione...</option>
                             {veterinarios.map((vet) => (
-                                <option key={vet.id} value={vet.nome}>
+                                <option key={vet.id} value={vet.id}>
                                     {vet.nome}
                                 </option>
                             ))}
                         </select>
+                        {veterinarios.length === 0 && (
+                            <p className="tela-subtitulo">
+                                Nenhum veterinário disponível. Peça ao administrador para cadastrar em Funcionários.
+                            </p>
+                        )}
                     </div>
 
                     <button type="submit" className="tela-botao">Salvar</button>
@@ -141,7 +164,7 @@ function Vacinas() {
             <div className="tela-busca">
                 <Search size={18} />
                 <input
-                    placeholder="Pet ou vacina"
+                    placeholder="Pet, vacina ou veterinário"
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
                 />
@@ -166,7 +189,7 @@ function Vacinas() {
                             <td>{v.vacina}</td>
                             <td>{dataBR(v.aplicacao)}</td>
                             <td>{dataBR(v.proximaDose)}</td>
-                            <td>{v.veterinario}</td>
+                            <td>{nomeDoVeterinario(v.veterinarioId)}</td>
                             <td>
                                 <span className={`selo selo-${situacao(v)}`}>{rotulos[situacao(v)]}</span>
                             </td>
