@@ -1,22 +1,58 @@
-let vacinas = [
-    { id: 1, pet: 'Thor', vacina: 'V10', aplicacao: '2025-11-10', proximaDose: '2026-11-10', veterinarioId: 2 },
-    { id: 2, pet: 'Mel', vacina: 'Antirrábica', aplicacao: '2025-12-01', proximaDose: '2026-12-01', veterinarioId: 3 },
-    { id: 3, pet: 'Bolt', vacina: 'V8', aplicacao: '2026-09-20', proximaDose: '2027-09-20', veterinarioId: 2 },
-    { id: 4, pet: 'Luna', vacina: 'Giárdia', aplicacao: '2026-02-10', proximaDose: '2026-10-10', veterinarioId: 4 },
-    { id: 5, pet: 'Nina', vacina: 'Gripe canina', aplicacao: '2026-10-30', proximaDose: '2027-10-30', veterinarioId: 3 },
-    { id: 6, pet: 'Rex', vacina: 'Antirrábica', aplicacao: '2025-12-10', proximaDose: '2026-12-10', veterinarioId: 4 },
-];
+import { api } from './api.js';
+import { listarPets } from './petService.js';
+import { listarClientes } from './clienteService.js';
+
+async function montar(lista) {
+    const [pets, clientes] = await Promise.all([listarPets(), listarClientes()]);
+
+    return lista.map((v) => {
+        const pet = pets.find((p) => p.id === v.petId);
+        const tutor = clientes.find((c) => c.id === pet?.clienteId);
+
+        return {
+            id: v.id,
+            petId: v.petId,
+            pet: pet?.nome ?? '—',
+            tutor: tutor?.nome ?? '—',
+            vacina: v.nome,
+            aplicacao: v.dataAplicacao,
+            proximaDose: v.proximaDose,
+            lote: v.lote ?? '',
+            veterinario: v.veterinarioResponsavel ?? '',
+        };
+    });
+}
 
 export async function listarVacinas() {
-    return [...vacinas];
+    return montar(await api('/vacinas'));
 }
 
 export async function cadastrarVacina(dados) {
-    const nova = {
-        ...dados,
-        id: Date.now(),
-        veterinarioId: Number(dados.veterinarioId),
-    };
-    vacinas = [...vacinas, nova];
-    return nova;
+    const criada = await api(`/pets/${Number(dados.petId)}/vacinas`, {
+        metodo: 'POST',
+        corpo: {
+            nome: dados.vacina.trim(),
+            dataAplicacao: dados.aplicacao,
+            proximaDose: dados.proximaDose || null,
+            lote: dados.lote?.trim() || null,
+            veterinarioResponsavel: dados.veterinario,
+        },
+    });
+
+    const [completa] = await montar([criada]);
+    return completa;
+}
+
+export async function atualizarProximaDose(petId, vacinaId, proximaDose) {
+    const atualizada = await api(`/pets/${petId}/vacinas/${vacinaId}`, {
+        metodo: 'PATCH',
+        corpo: { proximaDose: proximaDose || null },
+    });
+
+    const [completa] = await montar([atualizada]);
+    return completa;
+}
+
+export async function excluirVacina(petId, vacinaId) {
+    await api(`/pets/${petId}/vacinas/${vacinaId}`, { metodo: 'DELETE' });
 }

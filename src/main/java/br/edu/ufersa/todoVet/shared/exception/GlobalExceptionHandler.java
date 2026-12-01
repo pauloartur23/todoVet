@@ -101,6 +101,16 @@ public class GlobalExceptionHandler {
         );
     }
 
+    // Argumento inválido vindo das entidades, como "próxima dose anterior à aplicação" (HTTP 400 Bad Request)
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ProblemDetail tratarArgumentoInvalido(IllegalArgumentException ex) {
+        return montarProblema(
+                HttpStatus.BAD_REQUEST,
+                "Dados inválidos",
+                ex.getMessage()
+        );
+    }
+
     // Acesso negado por falta de permissão, como @PreAuthorize (HTTP 403 Forbidden)
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail tratarAcessoNegado(AccessDeniedException ex) {

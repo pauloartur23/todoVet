@@ -153,4 +153,12 @@ public class VacinaApplicationService {
 
         vacinaRepository.delete(vacina);
     }
+
+    @Transactional(readOnly = true)
+    public List<VacinaResponseDTO> listarTodas() {
+        return vacinaRepository.findAll()
+                .stream()
+                .map(VacinaResponseDTO::fromEntity)
+                .toList();
+    }
 }
