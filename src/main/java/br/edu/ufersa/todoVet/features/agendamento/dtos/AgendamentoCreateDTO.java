@@ -15,7 +15,7 @@ public record AgendamentoCreateDTO(
         Long veterinarioId,
 
         @NotNull(message = "A data é obrigatória.")
-        @Future(message = "A data do agendamento deve ser futura.")
+        @FutureOrPresent(message = "A data do agendamento não pode ser no passado.")
         LocalDate data,
 
         @NotNull(message = "O horário é obrigatório.")
