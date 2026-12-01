@@ -55,11 +55,14 @@ public class ProdutoApplicationService {
 
     @Transactional
     public ProdutoResponseDTO criar(ProdutoCreateDTO dto) {
-
+        produtoDomainService.validarCodigoDisponivel(dto.codigo());
         Produto produto = new Produto.Builder(dto.nome())
+                .comCodigo(dto.codigo().trim())
+                .comCategoria(dto.categoria().trim())
                 .comDescricao(dto.descricao())
                 .comPreco(dto.preco())
                 .comQuantidadeEstoque(dto.quantidadeEstoque())
+                .comEstoqueMinimo(dto.estoqueMinimo())
                 .build();
 
         Produto salvo = produtoRepository.save(produto);
@@ -79,11 +82,16 @@ public class ProdutoApplicationService {
                         )
                 );
 
+        produtoDomainService.validarCodigoDisponivel(dto.codigo(), id);
+
         produto.atualizar(
                 dto.nome(),
+                dto.codigo().trim(),
+                dto.categoria().trim(),
                 dto.descricao(),
                 dto.preco(),
-                dto.quantidadeEstoque()
+                dto.quantidadeEstoque(),
+                dto.estoqueMinimo()
         );
 
         return ProdutoResponseDTO.fromEntity(produto);

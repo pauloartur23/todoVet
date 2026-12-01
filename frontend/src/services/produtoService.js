@@ -1,24 +1,43 @@
-let produtos = [
-    { id: 1, nome: 'Ração Premium 10kg', codigo: '101', categoria: 'Alimentação', preco: 189.9, estoque: 14, estoqueMinimo: 5 },
-    { id: 2, nome: 'Antipulgas Comprimido', codigo: '102', categoria: 'Medicamento', preco: 79.5, estoque: 3, estoqueMinimo: 10 },
-    { id: 3, nome: 'Coleira Antiparasitária', codigo: '103', categoria: 'Acessório', preco: 54.0, estoque: 9, estoqueMinimo: 4 },
-    { id: 4, nome: 'Shampoo Dermatológico', codigo: '104', categoria: 'Higiene', preco: 42.0, estoque: 60, estoqueMinimo: 8 },
-    { id: 5, nome: 'Seringa 5ml', codigo: '105', categoria: 'Material', preco: 1.5, estoque: 2, estoqueMinimo: 50 },
-    { id: 6, nome: 'Petisco Dental', codigo: '106', categoria: 'Alimentação', preco: 24.9, estoque: 40, estoqueMinimo: 10 },
-];
+import { api } from './api.js';
+
+function deApi(p) {
+    return {
+        id: p.id,
+        nome: p.nome,
+        codigo: p.codigo ?? '',
+        categoria: p.categoria ?? '',
+        descricao: p.descricao ?? '',
+        preco: Number(p.preco),
+        estoque: p.quantidadeEstoque,
+        estoqueMinimo: p.estoqueMinimo,
+    };
+}
+
+function paraApi(dados) {
+    return {
+        nome: dados.nome.trim(),
+        codigo: dados.codigo.trim(),
+        categoria: dados.categoria.trim(),
+        descricao: dados.descricao?.trim() || null,
+        preco: Number(dados.preco),
+        quantidadeEstoque: Number(dados.estoque),
+        estoqueMinimo: Number(dados.estoqueMinimo),
+    };
+}
 
 export async function listarProdutos() {
-    return [...produtos];
+    const lista = await api('/produtos');
+    return lista.map(deApi);
 }
 
 export async function cadastrarProduto(dados) {
-    const novo = {
-        ...dados,
-        id: Date.now(),
-        preco: Number(dados.preco),
-        estoque: Number(dados.estoque),
-        estoqueMinimo: Number(dados.estoqueMinimo),
-    };
-    produtos = [...produtos, novo];
-    return novo;
+    return deApi(await api('/produtos', { metodo: 'POST', corpo: paraApi(dados) }));
+}
+
+export async function atualizarProduto(id, dados) {
+    return deApi(await api(`/produtos/${id}`, { metodo: 'PUT', corpo: paraApi(dados) }));
+}
+
+export async function excluirProduto(id) {
+    await api(`/produtos/${id}`, { metodo: 'DELETE' });
 }

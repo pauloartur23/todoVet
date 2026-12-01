@@ -9,7 +9,10 @@ public record ProdutoResponseDTO(
         String nome,
         String descricao,
         BigDecimal preco,
-        Integer quantidadeEstoque
+        Integer quantidadeEstoque,
+        String codigo,
+        String categoria,
+        Integer estoqueMinimo
 ) {
     public static ProdutoResponseDTO fromEntity(Produto produto) {
         return new ProdutoResponseDTO(
@@ -17,7 +20,10 @@ public record ProdutoResponseDTO(
                 produto.getNome(),
                 produto.getDescricao(),
                 produto.getPreco(),
-                produto.getQuantidadeEstoque()
+                produto.getQuantidadeEstoque(),
+                produto.getCodigo(),
+                produto.getCategoria(),
+                produto.getEstoqueMinimo()
         );
     }
 }

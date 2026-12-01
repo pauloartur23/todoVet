@@ -34,9 +34,12 @@ function Produtos() {
     const [filtro, setFiltro] = useState('todos');
     const [busca, setBusca] = useState('');
     const [mostrarForm, setMostrarForm] = useState(false);
+    const [erro, setErro] = useState('');
 
     useEffect(() => {
-        listarProdutos().then((lista) => setProdutos(lista));
+        listarProdutos()
+            .then((lista) => setProdutos(lista))
+            .catch((err) => setErro(err.message));
     }, []);
 
     function handleChange(e) {
@@ -45,10 +48,15 @@ function Produtos() {
 
     async function handleSubmit(e) {
         e.preventDefault();
-        const novo = await cadastrarProduto(form);
-        setProdutos([...produtos, novo]);
-        setForm(formVazio);
-        setMostrarForm(false);
+        setErro('');
+        try {
+            const novo = await cadastrarProduto(form);
+            setProdutos([...produtos, novo]);
+            setForm(formVazio);
+            setMostrarForm(false);
+        } catch (err) {
+            setErro(err.message);
+        }
     }
 
     const grupos = [
@@ -74,6 +82,7 @@ function Produtos() {
                     Novo produto
                 </button>
             </div>
+            {erro && <p className="tela-erro">{erro}</p>}
 
             {mostrarForm && (
                 <form className="tela-form" onSubmit={handleSubmit}>

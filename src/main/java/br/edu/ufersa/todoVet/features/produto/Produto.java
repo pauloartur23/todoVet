@@ -24,6 +24,15 @@ public class Produto {
     @Column(name = "quantidade_estoque", nullable = false)
     private Integer quantidadeEstoque;
 
+    @Column(length = 30)
+    private String codigo;
+
+    @Column(length = 60)
+    private String categoria;
+
+    @Column(name = "estoque_minimo", nullable = false)
+    private Integer estoqueMinimo;
+
     protected Produto() {}
 
     private Produto(Builder builder) {
@@ -31,9 +40,13 @@ public class Produto {
         this.descricao = builder.descricao;
         this.preco = builder.preco;
         this.quantidadeEstoque = builder.quantidadeEstoque;
+        this.codigo = builder.codigo;
+        this.categoria = builder.categoria;
+        this.estoqueMinimo = builder.estoqueMinimo;
     }
 
-    public void atualizar(String nome, String descricao, BigDecimal preco, Integer quantidadeEstoque) {
+    public void atualizar(String nome, String codigo, String categoria, String descricao,
+                          BigDecimal preco, Integer quantidadeEstoque, Integer estoqueMinimo) {
         if (nome == null || nome.isBlank()) {
             throw new IllegalArgumentException("O nome do produto é obrigatório.");
         }
@@ -41,9 +54,13 @@ public class Produto {
             throw new IllegalArgumentException("O preço não pode ser negativo.");
         }
         this.nome = nome;
+        this.codigo = codigo;
+        this.categoria = categoria;
         this.descricao = descricao;
         this.preco = preco;
         this.quantidadeEstoque = quantidadeEstoque;
+        this.quantidadeEstoque = quantidadeEstoque;
+        this.estoqueMinimo = estoqueMinimo;
     }
 
     public void baixarEstoque(int quantidade) {
@@ -61,6 +78,9 @@ public class Produto {
     public String getDescricao() { return descricao; }
     public BigDecimal getPreco() { return preco; }
     public Integer getQuantidadeEstoque() { return quantidadeEstoque; }
+    public String getCodigo() { return codigo; }
+    public String getCategoria() { return categoria; }
+    public Integer getEstoqueMinimo() { return estoqueMinimo; }
 
     @Override
     public boolean equals(Object o) {
@@ -79,6 +99,9 @@ public class Produto {
         private String descricao;
         private BigDecimal preco = BigDecimal.ZERO;
         private Integer quantidadeEstoque = 0;
+        private String codigo;
+        private String categoria;
+        private Integer estoqueMinimo = 0;
 
         Builder(String nome) {
             if (nome == null || nome.isBlank()) {
@@ -90,6 +113,9 @@ public class Produto {
         Builder comDescricao(String descricao) { this.descricao = descricao; return this; }
         Builder comPreco(BigDecimal preco) { this.preco = preco; return this; }
         Builder comQuantidadeEstoque(Integer quantidade) { this.quantidadeEstoque = quantidade; return this; }
+        Builder comCodigo(String codigo) { this.codigo = codigo; return this; }
+        Builder comCategoria(String categoria) { this.categoria = categoria; return this; }
+        Builder comEstoqueMinimo(Integer estoqueMinimo) { this.estoqueMinimo = estoqueMinimo; return this; }
 
         Produto build() {
             if (preco == null || preco.signum() < 0) {
