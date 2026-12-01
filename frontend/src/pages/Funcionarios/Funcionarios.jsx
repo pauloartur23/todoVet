@@ -8,6 +8,7 @@ import {
 } from '../../services/funcionarioService.js';
 import '../Tela.css';
 import ModalConfirmacao from '../../UI/ModalConfirmacao.jsx';
+import { formatarTelefone } from '../../utils/formatos.js';
 
 const formVazio = {
     nome: '',
@@ -34,7 +35,9 @@ function Funcionarios() {
     const [funcionarioParaExcluir, setFuncionarioParaExcluir] = useState(null);
 
     useEffect(() => {
-        listarFuncionarios().then((lista) => setFuncionarios(lista));
+        listarFuncionarios()
+            .then((lista) => setFuncionarios(lista))
+            .catch((err) => setErro(err.message));
     }, []);
 
     function handleChange(e) {
@@ -68,7 +71,7 @@ function Funcionarios() {
             ...formVazio,
             nome: funcionario.nome,
             email: funcionario.email,
-            telefone: funcionario.telefone,
+            telefone: formatarTelefone(funcionario.telefone),
             cargo: funcionario.cargo,
         });
         setEditandoId(funcionario.id);
@@ -232,7 +235,7 @@ function Funcionarios() {
                         <tr key={f.id}>
                             <td>{f.nome}</td>
                             <td>{f.email}</td>
-                            <td>{f.telefone}</td>
+                            <td>{formatarTelefone(f.telefone)}</td>
                             <td>
                                 <span className={`selo selo-${chaveCargo(f)}`}>{rotulos[chaveCargo(f)]}</span>
                             </td>

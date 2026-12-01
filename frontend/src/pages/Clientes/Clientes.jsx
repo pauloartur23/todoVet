@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Search, Plus } from 'lucide-react';
+import { formatarTelefone } from '../../utils/formatos.js';
 import {
     listarClientes,
     cadastrarCliente,
@@ -57,10 +58,12 @@ function Clientes() {
     const [clienteParaExcluir, setClienteParaExcluir] = useState(null);
 
     useEffect(() => {
-        Promise.all([listarClientes(), listarPets()]).then(([listaClientes, listaPets]) => {
-            setClientes(listaClientes);
-            setPets(listaPets);
-        });
+        Promise.all([listarClientes(), listarPets()])
+            .then(([listaClientes, listaPets]) => {
+                setClientes(listaClientes);
+                setPets(listaPets);
+            })
+            .catch((err) => setErro(err.message));
     }, []);
 
     function petsDo(cliente) {
@@ -97,7 +100,7 @@ function Clientes() {
         setForm({
             nome: cliente.nome,
             email: cliente.email,
-            telefone: cliente.telefone,
+            telefone: formatarTelefone(cliente.telefone),
             endereco: cliente.endereco,
         });
         setEditandoId(cliente.id);
@@ -250,7 +253,7 @@ function Clientes() {
                             <tr key={c.id}>
                                 <td>{c.nome}</td>
                                 <td>{c.email}</td>
-                                <td>{c.telefone}</td>
+                                <td>{formatarTelefone(c.telefone)}</td>
                                 <td>
                                     {petsDoCliente.length === 0 ? (
                                         <span className="cliente-sem-pets">—</span>
@@ -281,7 +284,7 @@ function Clientes() {
                     campos={[
                         { rotulo: 'Nome', valor: clienteDetalhe.nome },
                         { rotulo: 'E-mail', valor: clienteDetalhe.email },
-                        { rotulo: 'Telefone', valor: clienteDetalhe.telefone },
+                        { rotulo: 'Telefone', valor: formatarTelefone(clienteDetalhe.telefone) },
                         { rotulo: 'Endereço', valor: clienteDetalhe.endereco },
                         { rotulo: 'Pets', valor: <ListaPets pets={petsDo(clienteDetalhe)} /> },
                     ]}
