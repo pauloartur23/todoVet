@@ -12,4 +12,10 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
     boolean existsByVeterinarioIdAndDataAndHora(Long veterinarioId, LocalDate data, LocalTime hora);
     boolean existsByVeterinarioIdAndStatus(Long veterinarioId, Agendamento.Status status);
     boolean existsByPetId(Long petId);
+    boolean existsByVeterinarioIdAndDataAndHoraAndStatusNot(
+            Long veterinarioId,
+            LocalDate data,
+            LocalTime hora,
+            Agendamento.Status status
+    );
 }

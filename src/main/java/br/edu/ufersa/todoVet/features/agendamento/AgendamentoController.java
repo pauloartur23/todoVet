@@ -21,6 +21,15 @@ public class AgendamentoController {
         this.applicationService = applicationService;
     }
 
+    @PatchMapping("/{agendamentoId}/concluir")
+    public ResponseEntity<AgendamentoResponseDTO> concluir(
+            @PathVariable Long agendamentoId) {
+        return ResponseEntity.ok(
+                applicationService.concluir(agendamentoId)
+        );
+    }
+
+
     @GetMapping
     public ResponseEntity<List<AgendamentoResponseDTO>> listarPorData(
             @RequestParam(required = false) LocalDate data) {
