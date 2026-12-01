@@ -45,13 +45,15 @@ function Prontuarios() {
     const [detalhe, setDetalhe] = useState(null);
 
     useEffect(() => {
-        Promise.all([listarProntuarios(), listarPets(), listarFuncionarios()]).then(
-            ([listaProntuarios, listaPets, listaFuncionarios]) => {
+        // Só o ADMIN consegue listar funcionários; para os outros perfis a lista
+        // de veterinários fica vazia, mas os prontuários continuam carregando.
+        Promise.all([listarProntuarios(), listarPets(), listarFuncionarios().catch(() => [])])
+            .then(([listaProntuarios, listaPets, listaFuncionarios]) => {
                 setProntuarios(listaProntuarios);
                 setPets(listaPets);
                 setVeterinarios(listaFuncionarios.filter((f) => f.cargo === 'VETERINARIO'));
-            }
-        );
+            })
+            .catch((err) => setErro(err.message));
     }, []);
 
     function handleChange(e) {

@@ -1,22 +1,93 @@
-let pagamentos = [
-    { id: 1, cliente: 'Maria Souza', descricao: 'Consulta - Thor', valor: 120.0, forma: 'PIX', vencimento: '2026-11-05', pago: false },
-    { id: 2, cliente: 'João Lima', descricao: 'Vacina V10 - Mel', valor: 95.0, forma: 'Cartão de crédito', vencimento: '2026-10-28', pago: false },
-    { id: 3, cliente: 'Gil', descricao: 'Banho e tosa - Bolt', valor: 70.0, forma: 'Dinheiro', vencimento: '2026-11-20', pago: false },
-    { id: 4, cliente: 'Gadelha', descricao: 'Cirurgia - Luna', valor: 850.0, forma: 'Boleto', vencimento: '2026-11-30', pago: false },
-    { id: 5, cliente: 'Paula Nunes', descricao: 'Exame de sangue - Nina', valor: 180.0, forma: 'PIX', vencimento: '2026-11-01', pago: true },
-    { id: 6, cliente: 'Rui Alves', descricao: 'Ração Premium 10kg', valor: 189.9, forma: 'Cartão de débito', vencimento: '2026-11-10', pago: true },
+import { api } from './api.js';
+import { listarPets } from './petService.js';
+import { listarClientes } from './clienteService.js';
+
+// Valores do enum FormaPagamento do back, com o texto mostrado na tela.
+export const FORMAS = [
+    { valor: 'PIX', rotulo: 'PIX' },
+    { valor: 'CARTAO_CREDITO', rotulo: 'Cartão de crédito' },
+    { valor: 'CARTAO_DEBITO', rotulo: 'Cartão de débito' },
+    { valor: 'DINHEIRO', rotulo: 'Dinheiro' },
 ];
 
-export async function listarPagamentos() {
-    return [...pagamentos];
+function rotuloForma(valor) {
+    return FORMAS.find((f) => f.valor === valor)?.rotulo ?? valor;
 }
 
-export async function cadastrarPagamento(dados) {
-    const novo = { ...dados, id: Date.now(), valor: Number(dados.valor), pago: false };
-    pagamentos = [...pagamentos, novo];
-    return novo;
+function dataBR(iso) {
+    const [ano, mes, dia] = iso.split('-');
+    return `${dia}/${mes}/${ano}`;
 }
 
-export async function marcarComoPago(id) {
-    pagamentos = pagamentos.map((p) => (p.id === id ? { ...p, pago: true } : p));
+// Junta o agendamento com o nome do tutor (o back só devolve o nome do pet).
+function descreverAgendamento(agendamento, pets, clientes) {
+    const pet = pets.find((p) => p.id === agendamento.petId);
+    const tutor = clientes.find((c) => c.id === pet?.clienteId);
+
+    return {
+        id: agendamento.id,
+        status: agendamento.status,
+        petNome: agendamento.petNome,
+        tutorNome: tutor?.nome ?? '—',
+        motivo: agendamento.motivo,
+        rotulo: `${dataBR(agendamento.data)} ${String(agendamento.hora).slice(0, 5)} · ${agendamento.petNome} · ${agendamento.motivo}`,
+    };
+}
+
+function montarLinha(pagamento, agendamento) {
+    return {
+        id: pagamento.id,
+        agendamentoId: pagamento.agendamentoId,
+        cliente: agendamento?.tutorNome ?? '—',
+        descricao: agendamento ? `${agendamento.motivo} - ${agendamento.petNome}` : `Agendamento ${pagamento.agendamentoId}`,
+        valor: Number(pagamento.valor),
+        forma: rotuloForma(pagamento.formaPagamento),
+        status: pagamento.status, // CONFIRMADO ou ESTORNADO
+        dataPagamento: pagamento.dataPagamento,
+    };
+}
+
+// A API só tem GET /agendamentos/{id}/pagamentos, então buscamos agendamento por agendamento.
+// Se isso ficar lento, peça ao back um GET /pagamentos que liste todos.
+// Devolve também os agendamentos, que a tela usa no formulário de novo pagamento.
+export async function carregarPagamentos() {
+    const [lista, pets, clientes] = await Promise.all([
+        api('/agendamentos'),
+        listarPets(),
+        listarClientes(),
+    ]);
+
+    const agendamentos = lista.map((a) => descreverAgendamento(a, pets, clientes));
+
+    const porAgendamento = await Promise.all(
+        agendamentos.map(async (ag) => {
+            const pagamentos = await api(`/agendamentos/${ag.id}/pagamentos`);
+            return pagamentos.map((p) => montarLinha(p, ag));
+        })
+    );
+
+    const pagamentos = porAgendamento
+        .flat()
+        .sort((a, b) => new Date(b.dataPagamento) - new Date(a.dataPagamento));
+
+    return { pagamentos, agendamentos };
+}
+
+export async function cadastrarPagamento(dados, agendamento) {
+    const salvo = await api(`/agendamentos/${Number(dados.agendamentoId)}/pagamentos`, {
+        metodo: 'POST',
+        corpo: {
+            valor: Number(dados.valor),
+            formaPagamento: dados.forma,
+        },
+    });
+
+    return montarLinha(salvo, agendamento);
+}
+
+// O back não apaga o pagamento: o DELETE muda o status para ESTORNADO.
+export async function estornarPagamento(pagamento) {
+    await api(`/agendamentos/${pagamento.agendamentoId}/pagamentos/${pagamento.id}`, {
+        metodo: 'DELETE',
+    });
 }

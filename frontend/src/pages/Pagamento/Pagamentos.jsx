@@ -1,79 +1,108 @@
 import { useState, useEffect } from 'react';
 import { Search, Plus } from 'lucide-react';
 import {
-    listarPagamentos,
+    FORMAS,
+    carregarPagamentos,
     cadastrarPagamento,
-    marcarComoPago,
+    estornarPagamento,
 } from '../../services/pagamentoService.js';
+import ModalConfirmacao from '../../UI/ModalConfirmacao.jsx';
 import '../Tela.css';
 
 const formVazio = {
-    cliente: '',
-    descricao: '',
+    agendamentoId: '',
     valor: '',
     forma: 'PIX',
-    vencimento: '',
 };
 
-const formas = ['PIX', 'Cartão de crédito', 'Cartão de débito', 'Dinheiro', 'Boleto'];
+const rotulos = { confirmado: 'Confirmado', estornado: 'Estornado' };
 
-const rotulos = { pago: 'Pago', pendente: 'Pendente', atrasado: 'Atrasado' };
+// Reaproveita as classes de cor que já existem no Tela.css
+const classeSelo = { confirmado: 'pago', estornado: 'atrasado' };
 
 function situacao(p) {
-    if (p.pago) return 'pago';
-
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-    const vence = new Date(p.vencimento + 'T00:00:00');
-
-    return vence < hoje ? 'atrasado' : 'pendente';
+    return p.status === 'ESTORNADO' ? 'estornado' : 'confirmado';
 }
 
 function dinheiro(valor) {
     return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-function dataBR(iso) {
-    const [ano, mes, dia] = iso.split('-');
-    return `${dia}/${mes}/${ano}`;
+function dataHoraBR(iso) {
+    return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-function total(lista) {
-    return lista.reduce((soma, p) => soma + p.valor, 0);
+function soma(lista) {
+    return lista.reduce((total, p) => total + p.valor, 0);
 }
 
 function Pagamentos() {
     const [pagamentos, setPagamentos] = useState([]);
+    const [agendamentos, setAgendamentos] = useState([]);
     const [form, setForm] = useState(formVazio);
     const [filtro, setFiltro] = useState('todos');
     const [busca, setBusca] = useState('');
     const [mostrarForm, setMostrarForm] = useState(false);
+    const [erro, setErro] = useState('');
+    const [paraEstornar, setParaEstornar] = useState(null);
 
     useEffect(() => {
-        listarPagamentos().then((lista) => setPagamentos(lista));
+        carregarPagamentos()
+            .then(({ pagamentos: lista, agendamentos: ags }) => {
+                setPagamentos(lista);
+                setAgendamentos(ags);
+            })
+            .catch((err) => setErro(err.message));
     }, []);
+
+    // Não faz sentido cobrar um atendimento cancelado
+    const agendamentosCobraveis = agendamentos.filter((a) => a.status !== 'CANCELADO');
 
     function handleChange(e) {
         setForm({ ...form, [e.target.name]: e.target.value });
     }
 
+    function alternarForm() {
+        setErro('');
+        setForm(formVazio);
+        setMostrarForm(!mostrarForm);
+    }
+
     async function handleSubmit(e) {
         e.preventDefault();
-        const novo = await cadastrarPagamento(form);
-        setPagamentos([...pagamentos, novo]);
-        setForm(formVazio);
-        setMostrarForm(false);
+        setErro('');
+        try {
+            const agendamento = agendamentos.find((a) => a.id === Number(form.agendamentoId));
+            const novo = await cadastrarPagamento(form, agendamento);
+            setPagamentos([novo, ...pagamentos]);
+            setForm(formVazio);
+            setMostrarForm(false);
+        } catch (err) {
+            setErro(err.message);
+        }
     }
 
-    async function receber(id) {
-        await marcarComoPago(id);
-        setPagamentos(pagamentos.map((p) => (p.id === id ? { ...p, pago: true } : p)));
+    async function confirmarEstorno() {
+        const alvo = paraEstornar;
+        setParaEstornar(null);
+        setErro('');
+        try {
+            await estornarPagamento(alvo);
+            setPagamentos(pagamentos.map((p) => (p.id === alvo.id ? { ...p, status: 'ESTORNADO' } : p)));
+        } catch (err) {
+            setErro(err.message);
+        }
     }
 
+    const confirmados = pagamentos.filter((p) => situacao(p) === 'confirmado');
+    const estornados = pagamentos.filter((p) => situacao(p) === 'estornado');
+
+    // "classe" escolhe a cor do filtro entre as que já existem no Tela.css.
+    // O total de "Todos" e de "Confirmados" soma só o que realmente entrou.
     const grupos = [
-        { chave: 'todos', titulo: 'Todos', lista: pagamentos },
-        { chave: 'pendente', titulo: 'Pendentes', lista: pagamentos.filter((p) => situacao(p) === 'pendente') },
-        { chave: 'atrasado', titulo: 'Atrasados', lista: pagamentos.filter((p) => situacao(p) === 'atrasado') },
+        { chave: 'todos', classe: 'todos', titulo: 'Todos', lista: pagamentos, total: soma(confirmados) },
+        { chave: 'confirmado', classe: 'todos', titulo: 'Confirmados', lista: confirmados, total: soma(confirmados) },
+        { chave: 'estornado', classe: 'atrasado', titulo: 'Estornados', lista: estornados, total: soma(estornados) },
     ];
 
     const termo = busca.toLowerCase();
@@ -86,43 +115,62 @@ function Pagamentos() {
             <div className="tela-cabecalho">
                 <div>
                     <h1>Pagamentos</h1>
-                    <p className="tela-subtitulo">Cobranças e recebimentos da clínica</p>
+                    <p className="tela-subtitulo">Pagamentos recebidos pelos atendimentos da clínica</p>
                 </div>
-                <button className="tela-botao" onClick={() => setMostrarForm(!mostrarForm)}>
+                <button className="tela-botao" onClick={alternarForm}>
                     <Plus size={18} />
                     Novo pagamento
                 </button>
             </div>
 
+            {erro && <p className="tela-erro">{erro}</p>}
+
             {mostrarForm && (
                 <form className="tela-form" onSubmit={handleSubmit}>
-                    <div className="tela-campo">
-                        <label htmlFor="cliente">Cliente</label>
-                        <input id="cliente" name="cliente" value={form.cliente} onChange={handleChange} required />
-                    </div>
-
-                    <div className="tela-campo">
-                        <label htmlFor="descricao">Descrição</label>
-                        <input id="descricao" name="descricao" value={form.descricao} onChange={handleChange} required />
+                    <div className="tela-campo tela-campo-largo">
+                        <label htmlFor="agendamentoId">Atendimento</label>
+                        <select
+                            id="agendamentoId"
+                            name="agendamentoId"
+                            value={form.agendamentoId}
+                            onChange={handleChange}
+                            required
+                        >
+                            <option value="">Selecione um agendamento</option>
+                            {agendamentosCobraveis.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                    {a.rotulo} (tutor: {a.tutorNome})
+                                </option>
+                            ))}
+                        </select>
+                        {agendamentosCobraveis.length === 0 && (
+                            <p className="tela-subtitulo">
+                                Nenhum agendamento disponível. Cadastre um agendamento antes de registrar o pagamento.
+                            </p>
+                        )}
                     </div>
 
                     <div className="tela-campo">
                         <label htmlFor="valor">Valor (R$)</label>
-                        <input id="valor" name="valor" type="number" step="0.01" min="0" value={form.valor} onChange={handleChange} required />
+                        <input
+                            id="valor"
+                            name="valor"
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            value={form.valor}
+                            onChange={handleChange}
+                            required
+                        />
                     </div>
 
                     <div className="tela-campo">
                         <label htmlFor="forma">Forma de pagamento</label>
                         <select id="forma" name="forma" value={form.forma} onChange={handleChange}>
-                            {formas.map((f) => (
-                                <option key={f} value={f}>{f}</option>
+                            {FORMAS.map((f) => (
+                                <option key={f.valor} value={f.valor}>{f.rotulo}</option>
                             ))}
                         </select>
-                    </div>
-
-                    <div className="tela-campo">
-                        <label htmlFor="vencimento">Vencimento</label>
-                        <input id="vencimento" name="vencimento" type="date" value={form.vencimento} onChange={handleChange} required />
                     </div>
 
                     <button type="submit" className="tela-botao">Salvar</button>
@@ -133,11 +181,11 @@ function Pagamentos() {
                 {grupos.map((g) => (
                     <button
                         key={g.chave}
-                        className={`tela-filtro tela-filtro-${g.chave} ${filtro === g.chave ? 'ativo' : ''}`}
+                        className={`tela-filtro tela-filtro-${g.classe} ${filtro === g.chave ? 'ativo' : ''}`}
                         onClick={() => setFiltro(g.chave)}
                     >
                         <p className="tela-filtro-titulo">{g.titulo}</p>
-                        <p className="tela-filtro-valor">{dinheiro(total(g.lista))}</p>
+                        <p className="tela-filtro-valor">{dinheiro(g.total)}</p>
                         <p className="tela-filtro-qtd">{g.lista.length} pagamentos</p>
                     </button>
                 ))}
@@ -146,7 +194,7 @@ function Pagamentos() {
             <div className="tela-busca">
                 <Search size={18} />
                 <input
-                    placeholder="Cliente ou descrição"
+                    placeholder="Tutor ou atendimento"
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
                 />
@@ -156,9 +204,9 @@ function Pagamentos() {
                 <table className="tela-tabela">
                     <thead>
                     <tr>
-                        <th>Cliente</th>
-                        <th>Descrição</th>
-                        <th>Vencimento</th>
+                        <th>Tutor</th>
+                        <th>Atendimento</th>
+                        <th>Pago em</th>
                         <th>Forma</th>
                         <th>Valor</th>
                         <th>Situação</th>
@@ -170,16 +218,19 @@ function Pagamentos() {
                         <tr key={p.id}>
                             <td>{p.cliente}</td>
                             <td>{p.descricao}</td>
-                            <td>{dataBR(p.vencimento)}</td>
+                            <td>{dataHoraBR(p.dataPagamento)}</td>
                             <td>{p.forma}</td>
                             <td>{dinheiro(p.valor)}</td>
                             <td>
-                                <span className={`selo selo-${situacao(p)}`}>{rotulos[situacao(p)]}</span>
+                                <span className={`selo selo-${classeSelo[situacao(p)]}`}>{rotulos[situacao(p)]}</span>
                             </td>
                             <td>
-                                {!p.pago && (
-                                    <button className="tela-botao-pequeno" onClick={() => receber(p.id)}>
-                                        Receber
+                                {situacao(p) === 'confirmado' && (
+                                    <button
+                                        className="tela-botao-pequeno tela-botao-perigo"
+                                        onClick={() => setParaEstornar(p)}
+                                    >
+                                        Estornar
                                     </button>
                                 )}
                             </td>
@@ -193,6 +244,19 @@ function Pagamentos() {
                     </tbody>
                 </table>
             </div>
+
+            <ModalConfirmacao
+                aberto={paraEstornar !== null}
+                titulo="Estornar pagamento"
+                mensagem={
+                    paraEstornar
+                        ? `Estornar o pagamento de ${dinheiro(paraEstornar.valor)} de ${paraEstornar.cliente}? Essa ação não pode ser desfeita.`
+                        : ''
+                }
+                textoConfirmar="Estornar"
+                onConfirmar={confirmarEstorno}
+                onCancelar={() => setParaEstornar(null)}
+            />
         </>
     );
 }
