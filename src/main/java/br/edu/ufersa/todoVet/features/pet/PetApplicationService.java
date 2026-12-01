@@ -71,6 +71,7 @@ public class PetApplicationService {
         if (!petRepository.existsById(id)) {
             throw new EntidadeNaoEncontradaException("Pet não encontrado para o ID: " + id);
         }
+        petDomainService.validarExclusao(id);
         petRepository.deleteById(id);
     }
 }

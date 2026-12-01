@@ -9,6 +9,7 @@ import {
 } from '../../services/petService.js';
 import ModalDetalhes from '../../UI/ModalDetalhes.jsx';
 import ModalConfirmacao from '../../UI/ModalConfirmacao.jsx';
+import { formatarTelefone } from '../../utils/formatos.js';
 import '../Tela.css';
 import './Pets.css';
 
@@ -82,10 +83,12 @@ function Pets() {
     const [petParaExcluir, setPetParaExcluir] = useState(null);
 
     useEffect(() => {
-        Promise.all([listarPets(), listarClientes()]).then(([listaPets, listaClientes]) => {
-            setPets(listaPets);
-            setClientes(listaClientes);
-        });
+        Promise.all([listarPets(), listarClientes()])
+            .then(([listaPets, listaClientes]) => {
+                setPets(listaPets);
+                setClientes(listaClientes);
+            })
+            .catch((err) => setErro(err.message));
     }, []);
 
     function donoDe(pet) {
@@ -98,7 +101,7 @@ function Pets() {
 
     function descricaoDoDono(pet) {
         const dono = donoDe(pet);
-        return dono ? `${dono.nome} · ${dono.telefone}` : 'Não informado';
+        return dono ? `${dono.nome} · ${formatarTelefone(dono.telefone)}` : 'Não informado';
     }
 
     function handleChange(e) {
@@ -360,7 +363,7 @@ function Pets() {
                     ))}
                     {visiveis.length === 0 && (
                         <tr>
-                            <td colSpan={5} className="tela-vazio">Nenhum pet encontrado</td>
+                            <td colSpan={6} className="tela-vazio">Nenhum pet encontrado</td>
                         </tr>
                     )}
                     </tbody>
